@@ -14,7 +14,7 @@ def create_app():
     # Initialize extensions
     db.init_app(app)
     
-    # Initialize Login Manager
+    # Login Manager
     login_manager = LoginManager()
     login_manager.login_view = 'auth.login'
     login_manager.login_message = 'Please log in to access this page.'
@@ -29,14 +29,19 @@ def create_app():
     app.register_blueprint(auth)
     app.register_blueprint(main)
     
-    # Initialize database
+    # Initialize DB
     init_db(app)
     
-    # Create upload directory
+    # Upload folder
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
     
     return app
 
+
+# ✅ ADD THIS LINE (IMPORTANT)
+app = create_app()
+
+
+# Local run
 if __name__ == '__main__':
-    app = create_app()
     app.run(debug=True)

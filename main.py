@@ -164,8 +164,20 @@ def generate_pdf(document_id):
         if document.user_id != current_user.id:
             return jsonify({'error': 'Unauthorized'}), 403
 
-        # ✅ NEW (always use original English extracted text only)
-        text_content = document.extracted_text
+        # Build text content: include translation if available
+        if document.translated_text:
+            source_lang = Config.SUPPORTED_LANGUAGES.get(document.source_language, document.source_language)
+            target_lang = Config.SUPPORTED_LANGUAGES.get(document.target_language, document.target_language)
+            
+            text_content = (
+                f"--- ORIGINAL TEXT ({source_lang}) ---\n\n"
+                f"{document.extracted_text}\n\n"
+                f"--- TRANSLATED TEXT ({target_lang}) ---\n\n"
+                f"{document.translated_text}"
+            )
+        else:
+            text_content = document.extracted_text
+
         if not text_content:
             return jsonify({'error': 'No text content for PDF generation'}), 400
 
@@ -173,7 +185,9 @@ def generate_pdf(document_id):
         pdf_path     = os.path.join(Config.UPLOAD_FOLDER, pdf_filename)
 
         if pdf_generator.create_pdf(text_content, pdf_path,
-                                    f"Document - {document.original_filename}"):
+                                    f"Document - {document.original_filename}",
+                                    source_lang=document.source_language or 'en',
+                                    target_lang=document.target_language):
             document.pdf_path = pdf_path
             db.session.commit()
             return send_file(pdf_path, as_attachment=True,

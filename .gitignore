@@ -36,7 +36,6 @@ instance/database.db
 # Environment variables and local configuration (Security Risk if committed!)
 .flaskenv
 .secret
-config.py # <- If this contains local secrets/credentials, or a separate config_local.py
 # If 'config.py' contains only default/safe configuration, you might remove the line above.
 # A better practice is to only ignore a local settings file like:
 local_settings.py

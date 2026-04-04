@@ -1,49 +1,24 @@
 import os
-import urllib.request
 from typing import Optional
 
-# ── Font registry ─────────────────────────────────────────────────────────────
-# Priority order: best Unicode coverage first.
-# NirmalaUI covers all Indian scripts (Hindi, Bengali, Tamil, etc.)
-# and is pre-installed on every Windows 10/11 machine.
-FONT_CANDIDATES = [
-    # Windows 10 / 11
-    (r"C:\Windows\Fonts\NirmalaUI.ttf",    "NirmalaUI"),
-    (r"C:\Windows\Fonts\Nirmala.ttf",      "Nirmala"),
-    (r"C:\Windows\Fonts\arialuni.ttf",     "ArialUnicode"),   # MS Office
-    (r"C:\Windows\Fonts\arial.ttf",        "Arial"),
-    (r"C:\Windows\Fonts\calibri.ttf",      "Calibri"),
-    (r"C:\Windows\Fonts\seguisym.ttf",     "SegoeSymbol"),
-    # Linux
-    ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",      "NotoSans"),
-    ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",           "DejaVuSans"),
-    ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "Liberation"),
-    # macOS
-    ("/Library/Fonts/Arial Unicode.ttf",      "ArialUnicode"),
-    ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "ArialUnicode"),
-]
-
-# Remote fallback fonts (downloaded once on first use)
-REMOTE_FONTS = [
-    # NotoSans covers Latin + many scripts
-    (
-        "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSans/NotoSans-Regular.ttf",
-        "NotoSans-Regular.ttf",
-    ),
-    # NotoSansDevanagari specifically for Hindi
-    (
-        "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSansDevanagari/NotoSansDevanagari-Regular.ttf",
-        "NotoSansDevanagari-Regular.ttf",
-    ),
-]
-
+# Language to Font Mapping
+LANG_FONT_MAP = {
+    'zh': 'UniFont_CN', # Chinese
+    'ja': 'UniFont_JP', # Japanese
+    'ko': 'UniFont_KR', # Korean
+    'hi': 'UniFont_IN', # Hindi
+    'mr': 'UniFont_IN', # Marathi
+    'ar': 'UniFont_AR', # Arabic
+    'ru': 'UniFont_RU', # Russian
+    'default': 'UniFont_Latin'
+}
 
 class PDFGenerator:
     """
     Unicode-aware PDF generator.
-    Automatically finds or downloads a font that supports all scripts:
+    Automatically finds or downloads fonts that support all scripts:
     Hindi, Arabic, Chinese, Japanese, Korean, Cyrillic, Latin, etc.
-    Uses ReportLab as primary backend, fpdf2 as fallback.
+    Uses ReportLab as primary backend.
     """
 
     def __init__(self):
@@ -52,86 +27,97 @@ class PDFGenerator:
         )
         os.makedirs(self._fonts_dir, exist_ok=True)
 
-        self._font_path = self._find_or_download_font()
-        self._font_name = "UniFont"
+        # Register all available system fonts for different languages
+        self._registered_fonts = {}
+        self._setup_fonts()
         self._backend = self._setup_backend()
 
     # ── Font discovery ─────────────────────────────────────────────────────────
 
-    def _find_or_download_font(self) -> Optional[str]:
-        # 1. Already downloaded into project fonts/
-        for _, filename in REMOTE_FONTS:
-            local = os.path.join(self._fonts_dir, filename)
-            if os.path.exists(local):
-                print(f"[PDF] Using cached font: {local}")
-                return local
+    def _setup_fonts(self):
+        """Find and register fonts for various language families."""
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
 
-        # 2. System fonts
-        for path, name in FONT_CANDIDATES:
-            if os.path.exists(path):
-                print(f"[PDF] Using system font: {name} ({path})")
-                return path
+        # Map internal font names to possible system paths
+        font_definitions = {
+            'UniFont_Latin': [
+                r"C:\Windows\Fonts\arial.ttf",
+                r"C:\Windows\Fonts\calibri.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+                "/System/Library/Fonts/Helvetica.ttc"
+            ],
+            'UniFont_IN': [
+                r"C:\Windows\Fonts\Nirmala.ttc",
+                r"C:\Windows\Fonts\NirmalaUI.ttc",
+                r"C:\Windows\Fonts\Nirmala.ttf",
+                os.path.join(self._fonts_dir, "NotoSansDevanagari-Regular.ttf")
+            ],
+            'UniFont_CN': [
+                r"C:\Windows\Fonts\msyh.ttc",   # Microsoft YaHei
+                r"C:\Windows\Fonts\simsun.ttc", # SimSun
+                r"C:\Windows\Fonts\msjh.ttc",   # Microsoft JhengHei
+            ],
+            'UniFont_JP': [
+                r"C:\Windows\Fonts\msgothic.ttc",
+                r"C:\Windows\Fonts\msmincho.ttc",
+                r"C:\Windows\Fonts\YuGothR.ttc",
+            ],
+            'UniFont_KR': [
+                r"C:\Windows\Fonts\malgun.ttf",
+                r"C:\Windows\Fonts\batang.ttc",
+            ],
+            'UniFont_AR': [
+                r"C:\Windows\Fonts\arial.ttf",    # Arial supports Arabic on Windows
+                r"C:\Windows\Fonts\seguihis.ttf", # Segoe UI Historic
+                r"C:\Windows\Fonts\times.ttf"
+            ],
+            'UniFont_RU': [
+                r"C:\Windows\Fonts\arial.ttf", # Arial supports Cyrillic
+                r"C:\Windows\Fonts\times.ttf"
+            ]
+        }
 
-        # 3. Download from remote
-        for url, filename in REMOTE_FONTS:
-            dest = os.path.join(self._fonts_dir, filename)
-            try:
-                print(f"[PDF] Downloading font: {filename}...")
-                urllib.request.urlretrieve(url, dest)
-                if os.path.getsize(dest) > 10_000:
-                    print(f"[PDF] Font downloaded: {dest}")
-                    return dest
-                else:
-                    os.remove(dest)  # Incomplete download
-            except Exception as e:
-                print(f"[PDF] Download failed ({filename}): {e}")
-
-        print("[PDF] WARNING: No Unicode font found — non-Latin text will show as boxes.")
-        return None
+        for internal_name, paths in font_definitions.items():
+            for path in paths:
+                if os.path.exists(path):
+                    try:
+                        pdfmetrics.registerFont(TTFont(internal_name, path))
+                        self._registered_fonts[internal_name] = internal_name
+                        print(f"[PDF] Registered {internal_name} from {path}")
+                        break
+                    except Exception as e:
+                        print(f"[PDF] Failed to register {internal_name} from {path}: {e}")
+            
+            if internal_name not in self._registered_fonts:
+                self._registered_fonts[internal_name] = 'Helvetica' # Fallback
 
     # ── Backend setup ──────────────────────────────────────────────────────────
 
     def _setup_backend(self) -> Optional[str]:
-        # Try ReportLab
         try:
             from reportlab.pdfbase import pdfmetrics
-            from reportlab.pdfbase.ttfonts import TTFont
-
-            if self._font_path:
-                try:
-                    pdfmetrics.registerFont(TTFont(self._font_name, self._font_path))
-                    print(f"[PDF] ReportLab ready. Font: {self._font_name}")
-                except Exception as e:
-                    print(f"[PDF] Font registration failed: {e} — falling back to Helvetica")
-                    self._font_name = "Helvetica"
-            else:
-                self._font_name = "Helvetica"
-
             return "reportlab"
         except ImportError:
-            pass
-
-        # Try fpdf2
-        try:
-            import fpdf  # noqa
-            print("[PDF] fpdf2 backend ready")
-            return "fpdf2"
-        except ImportError:
-            pass
-
-        print("[PDF] ERROR: Install reportlab: pip install reportlab")
-        return None
+            print("[PDF] ERROR: Install reportlab: pip install reportlab")
+            return None
 
     # ── Public API ─────────────────────────────────────────────────────────────
 
     def create_pdf(self, text_content: str, output_path: str,
-                   title: str = "Document") -> bool:
+                   title: str = "Document", 
+                   source_lang: str = 'en', 
+                   target_lang: str = None) -> bool:
+        """
+        Creates a PDF. If target_lang is provided, it expects text_content
+        to be a combined block with markers or handles it accordingly.
+        """
         if not text_content or not text_content.strip():
             return False
+        
         if self._backend == "reportlab":
-            return self._create_reportlab(text_content, output_path, title)
-        if self._backend == "fpdf2":
-            return self._create_fpdf2(text_content, output_path, title)
+            return self._create_reportlab(text_content, output_path, title, source_lang, target_lang)
+        
         return False
 
     def is_available(self) -> bool:
@@ -141,7 +127,6 @@ class PDFGenerator:
 
     @staticmethod
     def _xml_escape(text: str) -> str:
-        """Escape characters that break ReportLab Paragraph XML parser."""
         return (
             text
             .replace("&", "&amp;")
@@ -150,8 +135,12 @@ class PDFGenerator:
             .replace('"', "&quot;")
         )
 
+    def _get_font_for_lang(self, lang_code: str) -> str:
+        return self._registered_fonts.get(LANG_FONT_MAP.get(lang_code, 'UniFont_Latin'), 'Helvetica')
+
     def _create_reportlab(self, text_content: str, output_path: str,
-                          title: str) -> bool:
+                          title: str, source_lang: str = 'en', 
+                          target_lang: str = None) -> bool:
         try:
             from reportlab.lib.pagesizes import A4
             from reportlab.lib.styles import ParagraphStyle
@@ -168,47 +157,55 @@ class PDFGenerator:
                 author="Smart Document Extractor",
             )
 
-            title_style = ParagraphStyle(
-                "DocTitle",
-                fontName=self._font_name,
-                fontSize=15,
-                leading=22,
-                spaceAfter=14,
-                alignment=TA_LEFT,
-                textColor="#111827",
-            )
-
-            body_style = ParagraphStyle(
-                "DocBody",
-                fontName=self._font_name,
-                fontSize=11,
-                leading=18,
-                spaceAfter=8,
-                alignment=TA_JUSTIFY,
-                # wordWrap='CJK' helps with non-Latin line breaking
-                wordWrap="CJK",
-            )
+            # Define dynamic style generator
+            def get_style(name, lang, is_title=False):
+                font = self._get_font_for_lang(lang)
+                return ParagraphStyle(
+                    name,
+                    fontName=font,
+                    fontSize=15 if is_title else 11,
+                    leading=22 if is_title else 18,
+                    spaceAfter=14 if is_title else 8,
+                    alignment=TA_LEFT if is_title else TA_JUSTIFY,
+                    textColor="#111827",
+                    wordWrap="CJK" if lang in ['zh', 'ja', 'ko'] else None
+                )
 
             story = [
-                Paragraph(self._xml_escape(title), title_style),
+                Paragraph(self._xml_escape(title), get_style("DocTitle", 'en', True)),
                 Spacer(1, 0.12 * inch),
             ]
 
-            for para in text_content.split("\n"):
-                para = para.strip()
-                if para:
-                    story.append(Paragraph(self._xml_escape(para), body_style))
-                else:
+            # Detect segments based on markers added in main.py
+            lines = text_content.split("\n")
+            current_lang = source_lang
+            
+            for line in lines:
+                line = line.strip()
+                if not line:
                     story.append(Spacer(1, 0.08 * inch))
+                    continue
+                
+                # Check for markers
+                if "--- ORIGINAL TEXT" in line:
+                    current_lang = source_lang
+                    story.append(Paragraph(f"<b>{self._xml_escape(line)}</b>", get_style("SectionHeader", 'en')))
+                    continue
+                elif "--- TRANSLATED TEXT" in line:
+                    current_lang = target_lang or 'en'
+                    story.append(Paragraph(f"<b>{self._xml_escape(line)}</b>", get_style("SectionHeader", 'en')))
+                    continue
+
+                style = get_style(f"Body_{current_lang}", current_lang)
+                story.append(Paragraph(self._xml_escape(line), style))
 
             doc.build(story)
-            print(f"[PDF] Created: {output_path}")
+            print(f"[PDF] Created with multi-font support: {output_path}")
             return True
 
         except Exception as e:
             print(f"[PDF] ReportLab error: {e}")
-            # Try plain-text fallback
-            return self._create_plain_text_fallback(text_content, output_path, title)
+            return False
 
     # ── fpdf2 backend ──────────────────────────────────────────────────────────
 
