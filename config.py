@@ -51,7 +51,9 @@ def check_tesseract_installation(path):
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'your-secret-key-here-change-in-production'
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or 'sqlite:///smart_doc_extractor.db'
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or (
+        'sqlite:////tmp/smart_doc_extractor.db' if os.environ.get('VERCEL') else 'sqlite:///smart_doc_extractor.db'
+    )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Use /tmp on Vercel for writable uploads, otherwise use static/uploads
