@@ -52,13 +52,23 @@ def check_tesseract_installation(path):
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'your-secret-key-here-change-in-production'
 
-    # Database Configuration (Ensures correct driver for Vercel/Lambda)
+    # Database Configuration (Ensures correct driver and SSL for Vercel/Cloud)
     DB_URL = os.environ.get('DATABASE_URL')
     if DB_URL:
+        # Standardize prefix for SQLAlchemy + pg8000
         if DB_URL.startswith("postgres://"):
             DB_URL = DB_URL.replace("postgres://", "postgresql+pg8000://", 1)
         elif DB_URL.startswith("postgresql://"):
             DB_URL = DB_URL.replace("postgresql://", "postgresql+pg8000://", 1)
+        
+        # Add SSL requirement for Supabase/Cloud DBs if protocol is postgresql
+        if "postgresql+pg8000" in DB_URL and "ssl=" not in DB_URL:
+            # Append SSL parameter based on existing query parameters
+            DB_URL += ("&" if "?" in DB_URL else "?") + "ssl=require"
+            
+        print(f"📡 Database connection configured (SSL enabled: {'ssl=' in DB_URL})")
+    else:
+        print("⚠️ DATABASE_URL not found! Falling back to local SQLite.")
 
     SQLALCHEMY_DATABASE_URI = DB_URL or (
         'sqlite:////tmp/smart_doc_extractor.db' if os.environ.get('VERCEL') else 'sqlite:///smart_doc_extractor.db'
