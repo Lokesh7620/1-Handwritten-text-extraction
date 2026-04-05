@@ -84,7 +84,7 @@ class AdvancedOCRProcessor:
         self.paddle_ocr = None
         if PADDLE_AVAILABLE:
             try:
-                self.paddle_ocr = PaddleOCR(use_angle_cls=True, lang="en", show_log=False)
+                self.paddle_ocr = PaddleOCR(use_angle_cls=True, lang="en")
                 self.processors.append(("paddleocr", self.extract_with_paddle))
                 print("PaddleOCR loaded")
             except Exception as e:

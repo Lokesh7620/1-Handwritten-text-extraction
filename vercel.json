@@ -1,7 +1,10 @@
 {
   "name": "document-extraction-system",
   "version": 2,
- 
+  "builds": [
+    {
+      "src": "index.py",
+      "use": "@vercel/python"
     }
   ],
   "rewrites": [
