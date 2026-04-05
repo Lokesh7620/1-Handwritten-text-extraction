@@ -61,12 +61,9 @@ class Config:
         elif DB_URL.startswith("postgresql://"):
             DB_URL = DB_URL.replace("postgresql://", "postgresql+pg8000://", 1)
         
-        # Add SSL requirement for Supabase/Cloud DBs if protocol is postgresql
-        if "postgresql+pg8000" in DB_URL and "ssl=" not in DB_URL:
-            # Append SSL parameter based on existing query parameters
-            DB_URL += ("&" if "?" in DB_URL else "?") + "ssl=require"
-            
-        print(f"📡 Database connection configured (SSL enabled: {'ssl=' in DB_URL})")
+        # pg8000 handles SSL negotiation automatically if the server requires it.
+        # Adding manual ?ssl=require as a string query causes a TypeError in SQLAlchemy's pg8000 dialect.
+        print(f"📡 Database connection configured via pg8000")
     else:
         print("⚠️ DATABASE_URL not found! Falling back to local SQLite.")
 
