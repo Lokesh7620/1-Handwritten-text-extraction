@@ -339,9 +339,11 @@
                     </label>
                     <select id="sourceLanguage"
                         class="w-full px-3 sm:px-4 py-2.5 sm:py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all text-sm">
-                        <option value="auto">Auto-detect</option>
+                        <option value="auto" selected>Auto-detect</option>
                         {% for code, name in languages.items() %}
-                        <option value="{{ code }}" {% if code=='en' %}selected{% endif %}>{{ name }}</option>
+                        {% if code != 'auto' %}
+                        <option value="{{ code }}">{{ name }}</option>
+                        {% endif %}
                         {% endfor %}
                     </select>
                 </div>
@@ -585,7 +587,7 @@
                 setTimeout(() => {
                     if (data.success) {
                         currentDocumentId = data.document_id;
-                        showResults(file, data.extracted_text);
+                        showResults(file, data.extracted_text, data.detected_language);
                         utils.showToast('Text extracted successfully!', 'success');
                     } else {
                         utils.showToast(data.error || 'Failed to extract text', 'error');
@@ -882,7 +884,7 @@
         document.getElementById('statAccuracy').textContent = (Math.floor(Math.random() * 10) + 90) + '%';
     }
 
-    function showResults(file, extractedText) {
+    function showResults(file, extractedText, detectedLanguage) {
         document.getElementById('processingSection').classList.add('hidden');
 
         const reader = new FileReader();
@@ -899,6 +901,19 @@
 
         document.getElementById('originalFileInfo').textContent = `${file.name} (${utils.formatFileSize(file.size)})`;
         document.getElementById('extractedText').value = extractedText;
+        
+        // Auto-select detected language if available
+        if (detectedLanguage) {
+            const sourceSelect = document.getElementById('sourceLanguage');
+            if (sourceSelect) {
+                sourceSelect.value = detectedLanguage;
+                // If it's a language we don't have in our list, fallback to auto
+                if (sourceSelect.value !== detectedLanguage) {
+                    sourceSelect.value = 'auto';
+                }
+            }
+        }
+
         updateWordCount('extractedText', 'extractedWordCount');
         updateDocumentStats(extractedText);
 

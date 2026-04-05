@@ -91,22 +91,29 @@ def upload_file():
                 ]
             }), 400
 
+        # Detect language (so UI can auto-select it)
+        detected_lang = "en"
+        if translator and extracted_text:
+            detected_lang = translator.detect_language(extracted_text)
+
         document = Document(
             filename=filename,
             original_filename=file.filename,
             file_path=filepath,
             extracted_text=extracted_text,
+            source_language=detected_lang,  # SAVE DETECTED LANG
             user_id=current_user.id
         )
         db.session.add(document)
         db.session.commit()
 
-        print(f"Extracted {len(extracted_text)} chars via {method_used}")
+        print(f"Extracted {len(extracted_text)} chars via {method_used} (Lang: {detected_lang})")
 
         return jsonify({
             'success':           True,
             'document_id':       document.id,
             'extracted_text':    extracted_text,
+            'detected_language': detected_lang,
             'word_count':        len(extracted_text.split()),
             'confidence':        confidence,
             'method_used':       method_used,
@@ -142,11 +149,11 @@ def translate():
         if document.user_id != current_user.id:
             return jsonify({'error': 'Unauthorized'}), 403
 
-        translated_text          = translator.translate_text(
+        translated_text, final_source_lang = translator.translate_text(
             document.extracted_text, source_lang, target_lang
         )
         document.translated_text = translated_text
-        document.source_language = source_lang
+        document.source_language = final_source_lang  # SAVE ACTUAL LANG instead of 'auto'
         document.target_language = target_lang
         db.session.commit()
         return jsonify({'success': True, 'translated_text': translated_text})
@@ -227,7 +234,13 @@ def reprocess_document(document_id):
             return jsonify({'error': 'Unauthorized'}), 403
         method = request.json.get('method', None)
         result = ocr_processor.extract_text(document.file_path, force_method=method)
-        document.extracted_text = result['text']
+        text = result['text']
+        document.extracted_text = text
+        
+        # Also re-detect language
+        if translator and text:
+            document.source_language = translator.detect_language(text)
+            
         db.session.commit()
         return jsonify({
             'success':        True,

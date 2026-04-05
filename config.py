@@ -69,6 +69,7 @@ class Config:
     
     # Supported languages for translation
     SUPPORTED_LANGUAGES = {
+        'auto': 'Auto-detect',
         'en': 'English',
         'es': 'Spanish',
         'fr': 'French',

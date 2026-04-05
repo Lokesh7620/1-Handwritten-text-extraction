@@ -10,6 +10,7 @@ LANG_FONT_MAP = {
     'mr': 'UniFont_IN', # Marathi
     'ar': 'UniFont_AR', # Arabic
     'ru': 'UniFont_RU', # Russian
+    'auto': 'UniFont_IN', # Default to Indic font for auto as a safety fallback
     'default': 'UniFont_Latin'
 }
 
