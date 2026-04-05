@@ -73,3 +73,4 @@ static/uploads/
 
 # Ignore specific files mentioned in your structure if they are temporary/local
 instance/smart_doc_extractor.db # Assuming this is another local database/file
+.vercel
