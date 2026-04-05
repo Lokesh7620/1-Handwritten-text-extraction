@@ -51,7 +51,13 @@ def check_tesseract_installation(path):
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'your-secret-key-here-change-in-production'
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or (
+
+    # Database Configuration (Ensures 'postgresql://' prefix for SQLAlchemy)
+    DB_URL = os.environ.get('DATABASE_URL')
+    if DB_URL and DB_URL.startswith("postgres://"):
+        DB_URL = DB_URL.replace("postgres://", "postgresql://", 1)
+
+    SQLALCHEMY_DATABASE_URI = DB_URL or (
         'sqlite:////tmp/smart_doc_extractor.db' if os.environ.get('VERCEL') else 'sqlite:///smart_doc_extractor.db'
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
