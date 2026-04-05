@@ -12,4 +12,4 @@ reportlab
 PyPDF2
 requests
 SQLAlchemy
-psycopg2-binary
+pg8000

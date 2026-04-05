@@ -29,8 +29,8 @@ def create_app():
     app.register_blueprint(auth)
     app.register_blueprint(main)
     
-    # Initialize DB
-    init_db(app)
+    # Initialize DB (Moved out of cold-start path for Serverless environments)
+    # init_db(app) # Run once separately or locally
     
     # Upload folder
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)

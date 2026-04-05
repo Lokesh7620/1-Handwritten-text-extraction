@@ -52,10 +52,13 @@ def check_tesseract_installation(path):
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'your-secret-key-here-change-in-production'
 
-    # Database Configuration (Ensures 'postgresql://' prefix for SQLAlchemy)
+    # Database Configuration (Ensures correct driver for Vercel/Lambda)
     DB_URL = os.environ.get('DATABASE_URL')
-    if DB_URL and DB_URL.startswith("postgres://"):
-        DB_URL = DB_URL.replace("postgres://", "postgresql://", 1)
+    if DB_URL:
+        if DB_URL.startswith("postgres://"):
+            DB_URL = DB_URL.replace("postgres://", "postgresql+pg8000://", 1)
+        elif DB_URL.startswith("postgresql://"):
+            DB_URL = DB_URL.replace("postgresql://", "postgresql+pg8000://", 1)
 
     SQLALCHEMY_DATABASE_URI = DB_URL or (
         'sqlite:////tmp/smart_doc_extractor.db' if os.environ.get('VERCEL') else 'sqlite:///smart_doc_extractor.db'
@@ -70,8 +73,8 @@ class Config:
     # Translation API
     GROQ_API_KEY = os.environ.get('GROQ_API_KEY')
     
-    # OCR Configuration
-    TESSERACT_CMD = os.environ.get('TESSERACT_CMD') or get_tesseract_path()
+    # OCR Configuration (Skip tesseract check on Vercel to prevent boot timeout)
+    TESSERACT_CMD = os.environ.get('TESSERACT_CMD') or (None if os.environ.get('VERCEL') else get_tesseract_path())
     
     # Supported languages for translation
     SUPPORTED_LANGUAGES = {
